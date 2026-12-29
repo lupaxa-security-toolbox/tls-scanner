@@ -9,6 +9,7 @@ import ssl
 import sys
 import sysconfig
 import time
+from functools import cache
 from pathlib import Path
 
 _TLS1_3_VERSION = 0x0304
@@ -19,9 +20,6 @@ _TLSEXT_NAMETYPE_HOST_NAME = 0
 _SSL_ERROR_WANT_READ = 2
 _SSL_ERROR_WANT_WRITE = 3
 _OPENSSL_VERSION = 0
-
-_LIB: ctypes.CDLL | None = None
-_LIB_LOADED = False
 
 
 def probe_tls13_cipher(host: str, port: int, timeout: float, name: str) -> dict[str, object]:
@@ -87,11 +85,8 @@ def _connect(lib: ctypes.CDLL, ssl_obj: int, sock: socket.socket, timeout: float
             return False
 
 
+@cache
 def _libssl() -> ctypes.CDLL | None:
-    global _LIB, _LIB_LOADED
-    if _LIB_LOADED:
-        return _LIB
-    _LIB_LOADED = True
     expected = ssl.OPENSSL_VERSION
     for candidate in _library_candidates():
         try:
@@ -101,7 +96,6 @@ def _libssl() -> ctypes.CDLL | None:
         if _openssl_version(lib) != expected:
             continue
         _bind(lib)
-        _LIB = lib
         return lib
     return None
 

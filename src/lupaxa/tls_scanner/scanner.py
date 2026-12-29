@@ -57,12 +57,17 @@ def _probe_protocol(host: str, port: int, timeout: float, name: str, version: ss
     except ValueError:
         return {"version": name, "state": "unavailable"}
     try:
-        with socket.create_connection((host, port), timeout=timeout) as sock, context.wrap_socket(sock, server_hostname=host):
+        with socket.create_connection((host, port), timeout=timeout) as sock, _wrap_client(context, sock, host):
             return {"version": name, "state": "accepted"}
     except ssl.SSLError:
         return {"version": name, "state": "rejected"}
     except OSError:
         return {"version": name, "state": "connection_error"}
+
+
+def _wrap_client(context: ssl.SSLContext, sock: socket.socket, host: str) -> ssl.SSLSocket:
+    # codeql[py/insecure-protocol]: the scanner must offer TLS 1.0 and TLS 1.1 to report whether a server still accepts them.
+    return context.wrap_socket(sock, server_hostname=host)
 
 
 def _can_pin(version: ssl.TLSVersion) -> bool:
@@ -130,7 +135,7 @@ def _probe_cipher(host: str, port: int, timeout: float, name: str, protocol: str
     except (ValueError, ssl.SSLError):
         return {"name": name, "protocol": protocol, "state": "unavailable", "negotiated": None}
     try:
-        with socket.create_connection((host, port), timeout=timeout) as sock, context.wrap_socket(sock, server_hostname=host) as tls:
+        with socket.create_connection((host, port), timeout=timeout) as sock, _wrap_client(context, sock, host) as tls:
             negotiated = tls.cipher()
     except ssl.SSLError:
         return {"name": name, "protocol": protocol, "state": "rejected", "negotiated": None}

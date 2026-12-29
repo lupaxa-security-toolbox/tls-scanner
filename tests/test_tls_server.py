@@ -18,6 +18,7 @@ def test_local_server_completes_a_handshake() -> None:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         with socket.create_connection(("127.0.0.1", server.port), timeout=5) as sock, context.wrap_socket(sock, server_hostname="localhost") as tls:
             assert tls.version() is not None
     finally:
